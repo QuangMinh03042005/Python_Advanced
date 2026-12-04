@@ -38,3 +38,9 @@ Chạy hai lần để cập nhật tổng số slide và tham chiếu.
 16. Calibration và robustness
 17. Hạn chế và kết luận
 18. Q&A
+
+## Kịch bản đọc trước
+
+- `presentation_script.md`: bản Markdown đầy đủ.
+- `presentation_script.docx`: bản Word để đọc/in.
+- `presentation_script.pdf`: bản PDF 12 trang.

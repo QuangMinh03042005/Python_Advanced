@@ -523,7 +523,10 @@ PhobertTokenizer
 - Báo cáo LaTeX: [report/main.tex](report/main.tex)
 - Slide PDF: [slides/main.pdf](slides/main.pdf)
 - Slide LaTeX: [slides/main.tex](slides/main.tex)
-- Phân công thuyết trình: [slides/presentation_plan.md](slides/presentation_plan.md)
+- Kế hoạch thuyết trình 15 phút: [slides/presentation_plan.md](slides/presentation_plan.md)
+- Kịch bản đọc trước (PDF): [slides/presentation_script.pdf](slides/presentation_script.pdf)
+- Kịch bản đọc trước (Word): [slides/presentation_script.docx](slides/presentation_script.docx)
+- Kịch bản đọc trước (Markdown): [slides/presentation_script.md](slides/presentation_script.md)
 
 Compile lại:
 
