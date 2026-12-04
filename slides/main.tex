@@ -141,51 +141,44 @@ Topic là single-label; câu nhiều chủ đề vẫn chỉ có một nhãn.
 \end{columns}
 \end{frame}
 
-% ==================== 4. PIPELINE ====================
-\begin{frame}{Pipeline tổng quan}
+% ==================== 4. KIẾN TRÚC MÔ HÌNH ====================
+\begin{frame}{Kiến trúc mô hình tự xây}
 \begin{center}
-\resizebox{0.95\textwidth}{!}{%
+\resizebox{0.98\textwidth}{!}{%
 \begin{tikzpicture}[
-  node distance=0.9cm,
-  box/.style={draw=sgublue, fill=sgulight, rounded corners, minimum width=2.4cm, minimum height=0.8cm, align=center},
-  arr/.style={-{Latex[length=2mm]}, thick, color=sgublue}
+  box/.style={draw=sgublue, fill=sgulight, rounded corners, inner sep=2pt, minimum height=0.72cm, align=center, font=\scriptsize},
+  frozen/.style={draw=gray!75, fill=gray!12, rounded corners, inner sep=2pt, minimum height=0.72cm, align=center, font=\scriptsize},
+  kw/.style={draw=orange!80!black, fill=orange!8, rounded corners, inner sep=2pt, minimum height=0.72cm, align=center, font=\scriptsize},
+  arr/.style={-{Latex[length=1.7mm]}, thick, color=sgublue},
+  kwarr/.style={-{Latex[length=1.7mm]}, thick, color=orange!80!black}
 ]
-\node[box] (data) {UIT-VSFC};
-\node[box, right=of data] (pre) {Tiền xử lý\\Unicode + tách từ};
-\node[box, right=of pre] (enc) {Encoder\\TextCNN / PhoBERT};
-\node[box, right=of enc, yshift=0.8cm] (sent) {Sentiment head};
-\node[box, right=of enc, yshift=-0.8cm] (topic) {Topic head};
-\node[box, right=of sent] (out_s) {Cảm xúc};
-\node[box, right=of topic] (out) {Chủ đề};
-\node[box, below=0.8cm of enc, dashed] (kw) {12 keyword features};
-\draw[arr] (data) -- (pre);
-\draw[arr] (pre) -- (enc);
-\draw[arr] (enc) -- (sent);
-\draw[arr] (enc) -- (topic);
-\draw[arr] (sent) -- (out_s);
-\draw[arr] (topic) -- (out);
-\draw[arr, dashed] (kw) -- (topic);
+\node[box, text width=2.0cm] (input) at (0,0) {Câu phản hồi};
+\node[box, text width=2.0cm] (tok) at (2.2,0) {Tokenizer};
+\node[box, text width=2.0cm] (cnn) at (4.4,1.25) {TextCNN\\$B\times300$};
+\node[frozen, text width=2.0cm] (pho) at (4.4,-1.25) {PhoBERT\\frozen $B\times768$};
+\node[box, text width=2.2cm] (scnn) at (6.9,1.25) {Linear\\$300\to256$};
+\node[box, text width=2.2cm] (spho) at (6.9,-1.25) {LayerNorm\\Linear\\$768\to256$};
+\node[box, text width=2.1cm] (shared) at (9.2,0) {Shared\\$B\times256$};
+\node[box, text width=2.3cm] (sent) at (11.5,1.0) {Sentiment head\\$B\times3$};
+\node[box, text width=2.3cm] (topic) at (11.5,-1.0) {Topic head\\$B\times4$};
+\node[kw, text width=2.3cm] (kw) at (9.2,-2.75) {Keyword\\$B\times12$};
+\draw[arr] (input) -- (tok);
+\draw[arr] (tok) -- (cnn);
+\draw[arr] (tok) -- (pho);
+\draw[arr] (cnn) -- (scnn);
+\draw[arr] (pho) -- (spho);
+\draw[arr] (scnn) -- (shared);
+\draw[arr] (spho) -- (shared);
+\draw[arr] (shared) -- (sent);
+\draw[arr] (shared) -- (topic);
+\draw[kwarr] (kw) -- (topic) node[midway, left, font=\tiny, text=orange!80!black] {concat 268};
 \end{tikzpicture}}
 \end{center}
 
-\vspace{0.1cm}
-\begin{columns}[T]
-\begin{column}{0.32\textwidth}
-\begin{block}{Dữ liệu}
-Train 11.426 / dev 1.583 / test 3.166.
+\vspace{0.05cm}
+\begin{block}{Phần tự xây}
+Shared 256 $\rightarrow$ hai head; keyword 12 $\rightarrow$ concat 268 $\rightarrow$ topic; loss $\mathcal{L}=\mathcal{L}_s+\lambda_t\mathcal{L}_t+\beta\mathcal{L}_{kw}$ với $\beta=0.5$.
 \end{block}
-\end{column}
-\begin{column}{0.32\textwidth}
-\begin{block}{Hai task}
-Một encoder, hai head, một lần suy luận.
-\end{block}
-\end{column}
-\begin{column}{0.32\textwidth}
-\begin{block}{Triển khai}
-Teacher PhoBERT $\rightarrow$ student TextCNN.
-\end{block}
-\end{column}
-\end{columns}
 \end{frame}
 
 % ==================== 5. DEMO ====================
@@ -226,7 +219,7 @@ positive + lecturer & Ghi nhận, nhân rộng \\
 \end{frame}
 
 % ==================== 6. PHẦN 2 ====================
-\partslide{2}{DỮ LIỆU \& MÔ HÌNH}{UIT-VSFC, EDA, multi-task, TextCNN, PhoBERT, keyword-aware}
+\partslide{2}{DỮ LIỆU \& MÔ HÌNH}{UIT-VSFC, EDA, TextCNN, PhoBERT, keyword-aware}
 
 % ==================== 7. DATASET + EDA ====================
 \begin{frame}{Dữ liệu và EDA: những con số định hướng}
@@ -255,7 +248,7 @@ Tổng & 16.175 \\
 \begin{column}{0.50\textwidth}
 \begin{block}{EDA rút gọn}
 \begin{itemize}
-  \item p95 độ dài: \good{33 token} $\Rightarrow$ chọn \texttt{max\_len=48}.
+  \item p95 độ dài: \good{33 token} $\Rightarrow$ TextCNN 48, PhoBERT 128.
   \item \texttt{facility} gần như luôn tiêu cực: \good{474/497} câu.
   \item Không có trùng lặp giữa train/dev/test.
   \item 1 câu trùng nội bộ trong train.
@@ -269,74 +262,127 @@ Dùng macro-F1, class weight, per-class; cẩn thận shortcut “facility = neg
 \end{columns}
 \end{frame}
 
-% ==================== 8. MULTI-TASK + TEXTCNN ====================
-\begin{frame}{Multi-task và TextCNN}
+% ==================== 8. TEXTCNN ====================
+\begin{frame}{TextCNN: nhánh nhẹ, huấn luyện từ đầu}
+\small
 \begin{columns}[T]
-\begin{column}{0.48\textwidth}
-\textbf{Multi-task}
-\[
-\mathcal{L} = \mathcal{L}_s + \lambda_t \mathcal{L}_t
-\]
-\begin{itemize}
-  \item Một encoder, hai head.
-  \item Chia sẻ biểu diễn, một lần suy luận.
-  \item Rủi ro: negative transfer.
-\end{itemize}
-
-\vspace{0.2cm}
-\begin{block}{Kỳ vọng}
-Topic và sentiment bổ trợ nhau khi dữ liệu nhỏ.
-\end{block}
+\begin{column}{0.50\textwidth}
+\centering
+\begin{tikzpicture}[
+  box/.style={draw=sgublue, fill=sgulight, rounded corners, minimum width=4.1cm, minimum height=0.62cm, align=center, font=\scriptsize},
+  arr/.style={-{Latex[length=1.7mm]}, thick, color=sgublue}
+]
+\node[box] (tok) {Token id\\$B\times48$};
+\node[box, below=0.3cm of tok] (emb) {Embedding\\$B\times48\times100$};
+\node[box, below=0.3cm of emb] (conv) {Conv 3/4/5 + max-pool\\concat $B\times300$};
+\node[box, below=0.3cm of conv] (shared) {Linear $300\to256$\\$B\times256$};
+\node[box, below=0.3cm of shared] (heads) {Sentiment 3 / Topic 4};
+\draw[arr] (tok) -- (emb);
+\draw[arr] (emb) -- (conv);
+\draw[arr] (conv) -- (shared);
+\draw[arr] (shared) -- (heads);
+\end{tikzpicture}
 \end{column}
 \begin{column}{0.48\textwidth}
-\textbf{TextCNN}
 \begin{itemize}
-  \item Embedding 100 chiều.
-  \item Convolution 1D: kernel 3, 4, 5.
-  \item 100 filter mỗi kernel, max-pool.
-  \item Shared hidden 256, dropout 0.5.
+  \item Embedding 100 chiều; 100 filter cho mỗi kernel 3/4/5.
+  \item Max-pool theo thời gian; concat 300 chiều.
+  \item Shared 256; dropout 0.5.
   \item Khoảng \good{0.41 triệu} tham số.
+  \item Huấn luyện hoàn toàn từ đầu, không pretrained.
 \end{itemize}
 
-\vspace{0.15cm}
+\vspace{0.05cm}
 \begin{alertblock}{Đánh đổi}
-Nhẹ, nhanh, CPU-friendly; nhưng không mô hình hóa ngữ cảnh xa.
+Nhanh, nhẹ, CPU-friendly; nhưng chỉ thấy ngữ cảnh cục bộ trong cửa sổ convolution.
 \end{alertblock}
 \end{column}
 \end{columns}
 \end{frame}
 
-% ==================== 9. PHOBERT + KEYWORD ====================
-\begin{frame}{PhoBERT frozen và keyword-aware head}
+% ==================== 9. PHOBERT ====================
+\begin{frame}{PhoBERT: kiến trúc và cách dùng}
+\small
 \begin{columns}[T]
-\begin{column}{0.48\textwidth}
-\textbf{PhoBERT frozen}
-\begin{itemize}
-  \item Encoder \texttt{vinai/phobert-base} đóng băng.
-  \item Lấy \texttt{[CLS]} 768 chiều.
-  \item Shared 256 $\rightarrow$ hai head.
-  \item Chỉ train head: \good{18--22 giây}.
-  \item Khoảng 135 triệu tham số.
-\end{itemize}
+\begin{column}{0.44\textwidth}
+\centering
+\resizebox{0.95\linewidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw=sgublue, fill=sgulight, rounded corners, minimum width=4.2cm, minimum height=0.60cm, align=center, font=\scriptsize},
+  frozen/.style={draw=gray!75, fill=gray!12, rounded corners, minimum width=4.2cm, minimum height=0.60cm, align=center, font=\scriptsize},
+  arr/.style={-{Latex[length=1.7mm]}, thick, color=sgublue}
+]
+\node[box] (text) {Câu đã tách từ};
+\node[box, below=0.25cm of text] (tok) {BPE tokenizer\\$B\times128$};
+\node[frozen, below=0.25cm of tok] (enc) {12 $\times$ Transformer frozen\\$B\times128\times768$};
+\node[box, below=0.25cm of enc] (cls) {\texttt{[CLS]} $B\times768$};
+\node[box, below=0.25cm of cls] (head) {Head $768\to256$\\$\to$ 3 / 4};
+\draw[arr] (text) -- (tok);
+\draw[arr] (tok) -- (enc);
+\draw[arr] (enc) -- (cls);
+\draw[arr] (cls) -- (head);
+\end{tikzpicture}}
 \end{column}
-\begin{column}{0.48\textwidth}
-\textbf{Keyword-aware}
+\begin{column}{0.54\textwidth}
 \begin{itemize}
-  \item 12 đặc trưng: presence, density, last-3 cho 4 topic.
-  \item Topic head nhận thêm vector keyword.
-  \item Auxiliary loss $\beta=0.5$.
-  \item Class weight \texttt{sqrt\_balanced}.
+  \item PhoBERT base (RoBERTa, MLM tiếng Việt): 12 layer, 768 hidden, 12 head, khoảng 135M tham số.
+  \item BPE tiếng Việt; pad/truncate \texttt{max\_len=128}; \texttt{[CLS]} 768 chiều.
+  \item Encoder \textbf{đóng băng}: không cập nhật trọng số, cache \texttt{[CLS]}.
+  \item Head tự xây khoảng \good{0.20M} tham số trainable.
+  \item Ưu: ngữ cảnh toàn câu; nhược: nặng hơn TextCNN.
 \end{itemize}
-\[
-\mathcal{L} = \mathcal{L}_s + \lambda_t\mathcal{L}_t + \beta\mathcal{L}_{kw}
-\]
+
+\vspace{0.1cm}
+\begin{block}{Vì sao frozen?}
+CPU-only, 11.426 câu train; tránh fine-tune 135M và giảm overfit.
+\end{block}
 \end{column}
 \end{columns}
+\end{frame}
 
-\vspace{0.15cm}
-\begin{block}{Kết quả then chốt}
-Keyword-aware tăng topic \good{+0.0205} và joint \good{+0.0199} so với PhoBERT frozen (seed 42).
+% ==================== 10. KEYWORD ====================
+\begin{frame}{Keyword-aware: bổ sung tín hiệu từ vựng}
+\small
+\begin{center}
+\resizebox{0.96\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw=sgublue, fill=sgulight, rounded corners, minimum height=0.58cm, align=center, font=\scriptsize},
+  kw/.style={draw=orange!80!black, fill=orange!8, rounded corners, minimum height=0.58cm, align=center, font=\scriptsize},
+  arr/.style={-{Latex[length=1.7mm]}, thick, color=sgublue},
+  kwarr/.style={-{Latex[length=1.7mm]}, thick, color=orange!80!black}
+]
+\node[box, text width=2.0cm] (z) at (0,1.0) {Shared $z$\\$B\times256$};
+\node[kw, text width=2.0cm] (k) at (0,-1.0) {Keyword $k$\\$B\times12$};
+\node[box, text width=2.0cm] (cat) at (3.0,1.0) {Concat $u$\\$B\times268$};
+\node[box, text width=2.0cm] (topic) at (5.4,1.0) {Topic head\\$B\times4$};
+\node[box, text width=2.0cm] (kwhead) at (3.0,-1.0) {Keyword head\\$12\to4$};
+\node[box, text width=2.0cm] (sum) at (7.8,0) {Cộng logits\\$B\times4$};
+\node[box, text width=1.5cm] (out) at (9.8,0) {Chủ đề};
+\draw[arr] (z) -- (cat);
+\draw[kwarr] (k) -- (cat);
+\draw[arr] (cat) -- (topic);
+\draw[kwarr] (k) -- (kwhead);
+\draw[arr] (topic) -- (sum);
+\draw[kwarr] (kwhead) -- (sum);
+\draw[arr] (sum) -- (out);
+\end{tikzpicture}}
+\end{center}
+
+\vspace{0.02cm}
+\begin{columns}[T]
+\begin{column}{0.55\textwidth}
+\begin{itemize}
+  \item 12 đặc trưng: presence, density, last-3 cho 4 topic.
+  \item Topic head nhận concat 268; keyword head tạo residual.
+  \item Auxiliary loss $\mathcal{L}=\mathcal{L}_s+\lambda_t\mathcal{L}_t+\beta\mathcal{L}_{kw}$, $\beta=0.5$; class weight \texttt{sqrt\_balanced}.
+\end{itemize}
+\end{column}
+\begin{column}{0.43\textwidth}
+\begin{block}{Kết quả seed 42}
+Topic \good{+0.0205}, joint \good{+0.0199} so với PhoBERT frozen.
 \end{block}
+\end{column}
+\end{columns}
 \end{frame}
 
 % ==================== 10. PHẦN 3 ====================

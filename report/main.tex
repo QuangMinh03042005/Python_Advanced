@@ -15,10 +15,12 @@
 \usepackage{caption}
 \usepackage{subcaption}
 \usepackage{amsmath}
+\usepackage{amssymb}
 \usepackage{enumitem}
 \usepackage{setspace}
 \usepackage{xcolor}
 \usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit,calc,backgrounds}
 \usepackage{indentfirst}
 \usepackage[hidelinks]{hyperref}
 \usepackage{bookmark}
@@ -26,6 +28,19 @@
 \definecolor{sgublue}{RGB}{0,51,102}
 \definecolor{lightblue}{RGB}{235,242,250}
 \definecolor{lightgray}{RGB}{245,245,245}
+\definecolor{kworange}{RGB}{196,96,32}
+\definecolor{kwlight}{RGB}{255,244,230}
+\definecolor{frozengray}{RGB}{110,110,110}
+\definecolor{frozenlight}{RGB}{242,242,242}
+
+\tikzset{
+  trainbox/.style={draw=sgublue, fill=lightblue, rounded corners, minimum height=0.72cm, align=center, font=\scriptsize, inner sep=2pt},
+  frozenbox/.style={draw=frozengray, fill=frozenlight, rounded corners, minimum height=0.72cm, align=center, font=\scriptsize, inner sep=2pt},
+  kwbox/.style={draw=kworange, fill=kwlight, rounded corners, minimum height=0.72cm, align=center, font=\scriptsize, inner sep=2pt},
+  shapebox/.style={draw=none, fill=none, font=\scriptsize, text=sgublue, align=center},
+  arr/.style={-{Latex[length=1.7mm]}, thick, color=sgublue},
+  kwarr/.style={-{Latex[length=1.7mm]}, thick, color=kworange}
+}
 
 \hypersetup{
   colorlinks=true,
@@ -390,58 +405,320 @@ Quy trình tiền xử lý:
   \item Chuẩn hóa Unicode NFC và khoảng trắng.
   \item Tách từ tiếng Việt bằng \texttt{underthesea}.
   \item Xây vocabulary chỉ trên train, min frequency 2, tối đa 50.000 token.
-  \item Encode/Pad về \texttt{max\_len=48}.
-  \item Với PhoBERT, dùng tokenizer chính thức của \texttt{vinai/phobert-base}.
+  \item TextCNN: encode theo vocabulary train và pad về \texttt{max\_len=48}.
+  \item PhoBERT: tokenizer \texttt{vinai/phobert-base}, pad/truncate về 128.
 \end{enumerate}
 
-Việc chỉ fit vocabulary trên train nhằm tránh rò rỉ dữ liệu.
+\begin{table}[H]
+\centering
+\caption{Cấu hình độ dài đầu vào theo từng nhánh}
+\begin{tabular}{@{}llr@{}}
+\toprule
+Nhánh & Đơn vị đầu vào & Max length \\
+\midrule
+TextCNN & token id theo vocabulary & 48 \\
+PhoBERT & BPE token của PhoBERT & 128 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Việc chỉ fit vocabulary trên train nhằm tránh rò rỉ dữ liệu. Với PhoBERT, đầu vào gồm \texttt{input\_ids} và \texttt{attention\_mask}; không dùng vocabulary của TextCNN.
+
+\section{Kiến trúc tổng thể}
+
+Mô hình trong đề tài là một kiến trúc multi-task tự xây, dùng một trong hai encoder thay thế nhau: TextCNN huấn luyện từ đầu hoặc PhoBERT đóng băng. Phần tự xây nằm ở shared projection, hai head phân loại, keyword branch và auxiliary loss; PhoBERT chỉ đóng vai trò encoder pretrained.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.55cm,
+  arr/.style={-{Latex[length=1.7mm]}, thick, color=sgublue},
+  kwarr/.style={-{Latex[length=1.7mm]}, thick, color=kworange}
+]
+\node[trainbox] (input) at (0,0) {Câu phản hồi};
+\node[trainbox] (tok) at (2.2,0) {Tokenizer};
+\node[trainbox] (cnn) at (4.6,1.45) {TextCNN\\$B\times300$};
+\node[frozenbox] (pho) at (4.6,-1.45) {PhoBERT\\frozen $B\times768$};
+\node[trainbox] (scnn) at (7.1,1.45) {Linear\\$300\to256$};
+\node[trainbox] (spho) at (7.1,-1.45) {LayerNorm\\Linear $768\to256$};
+\node[trainbox] (shared) at (9.0,0) {Shared\\$B\times256$};
+\node[trainbox] (sent) at (11.2,1.05) {Sentiment head\\$256\to3$};
+\node[trainbox] (topic) at (11.2,-1.05) {Topic head\\$256\to4$};
+\node[trainbox] (outs) at (13.4,1.05) {Cảm xúc\\$B\times3$};
+\node[trainbox] (outt) at (13.4,-1.05) {Chủ đề\\$B\times4$};
+\node[kwbox] (kw) at (9.1,-3.05) {Keyword features\\$B\times12$};
+
+\draw[arr] (input) -- (tok);
+\draw[arr] (tok) -- (cnn);
+\draw[arr] (tok) -- (pho);
+\draw[arr] (cnn) -- (scnn);
+\draw[arr] (pho) -- (spho);
+\draw[arr] (scnn) -- (shared);
+\draw[arr] (spho) -- (shared);
+\draw[arr] (shared) -- (sent);
+\draw[arr] (shared) -- (topic);
+\draw[arr] (sent) -- (outs);
+\draw[arr] (topic) -- (outt);
+\draw[kwarr] (kw) -- (topic) node[midway, right, font=\scriptsize, text=kworange] {concat $B\times268$};
+\end{tikzpicture}}
+\caption{Kiến trúc tổng thể của mô hình multi-task tự xây. Xanh là khối trainable; xám là encoder PhoBERT frozen; cam là keyword branch.}
+\label{fig:model-architecture}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Tensor shape chính của hai nhánh}
+\label{tab:tensor-shapes}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Thành phần & Shape \\
+\midrule
+TextCNN input & \(B\times48\) \\
+TextCNN embedding & \(B\times48\times100\) \\
+TextCNN sau max-pool & \(B\times300\) \\
+PhoBERT input & \(B\times128\) \\
+PhoBERT last hidden & \(B\times128\times768\) \\
+PhoBERT \texttt{[CLS]} & \(B\times768\) \\
+Shared hidden & \(B\times256\) \\
+Keyword features & \(B\times12\) \\
+Topic concat & \(B\times268\) \\
+Sentiment logits & \(B\times3\) \\
+Topic logits & \(B\times4\) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Bảng \ref{tab:tensor-shapes} tóm tắt shape chính. Hai nhánh không chạy đồng thời trong cùng một thí nghiệm: mỗi lần chọn một encoder, sau đó dùng chung giao diện hai head. Cách này giữ pipeline so sánh công bằng và cho phép thay encoder mà không đổi phần đánh giá.
 
 \section{TextCNN}
 
-TextCNN \cite{textcnn} dùng các convolution một chiều với kernel 3, 4, 5 để bắt n-gram cục bộ:
+TextCNN \cite{textcnn} là nhánh học sâu nhẹ, huấn luyện hoàn toàn từ đầu trên UIT-VSFC. Với câu đã được encode thành chuỗi token id \(x=(x_1,\ldots,x_L)\), lớp embedding tạo ma trận:
 
-\begin{itemize}[leftmargin=1.2cm]
-  \item Embedding 100 chiều.
-  \item 100 filter cho mỗi kernel.
-  \item Max-pooling theo thời gian.
-  \item Shared hidden 256, dropout 0.5.
-  \item Hai head tuyến tính cho sentiment và topic.
-\end{itemize}
+\[
+\mathbf{E} = \mathrm{Embedding}(x) \in \mathbb{R}^{B\times L\times 100}.
+\]
 
-Mô hình có khoảng 0.41 triệu tham số, phù hợp CPU.
+Ba lớp convolution một chiều với kernel \(k\in\{3,4,5\}\) học các n-gram cục bộ:
+
+\[
+\mathbf{c}_{k} = \mathrm{ReLU}(\mathbf{W}_k * \mathbf{E} + \mathbf{b}_k),
+\qquad
+\mathbf{p}_{k} = \mathrm{MaxPool}(\mathbf{c}_{k}).
+\]
+
+Ba vector pooled được nối thành biểu diễn \(B\times300\), sau đó qua một lớp shared:
+
+\[
+\mathbf{z} = \mathrm{Dropout}(\mathrm{ReLU}(\mathbf{W}_s[\mathbf{p}_3;\mathbf{p}_4;\mathbf{p}_5]+\mathbf{b}_s))
+\in \mathbb{R}^{B\times256}.
+\]
+
+Hai head tuyến tính nhận \(\mathbf{z}\) và cho ra logits \(B\times3\) và \(B\times4\).
+
+\begin{table}[H]
+\centering
+\caption{Cấu hình TextCNN multi-task}
+\label{tab:textcnn-config}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Thành phần & Giá trị \\
+\midrule
+Max length & 48 token \\
+Embedding & 100 chiều \\
+Convolution & kernel 3, 4, 5 \\
+Filters & 100 mỗi kernel \\
+Sau max-pool & 300 chiều \\
+Shared hidden & 256 \\
+Dropout & 0.5; embedding dropout 0.1 \\
+Tham số & khoảng 0.41 triệu \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Ưu điểm của nhánh này là tốc độ, chi phí thấp và không phụ thuộc pretrained model. Nhược điểm là ngữ cảnh bị giới hạn trong cửa sổ convolution; các phụ thuộc xa và phủ định phức tạp khó được mô hình hóa hơn so với Transformer.
 
 \section{PhoBERT frozen}
 
-PhoBERT \cite{phobert} là encoder tiếng Việt dựa trên RoBERTa. Trong đề tài, encoder được đóng băng; embedding \texttt{[CLS]} 768 chiều được trích một lần và cache:
+\subsection{PhoBERT là gì?}
+
+PhoBERT \cite{phobert} là mô hình ngôn ngữ tiền huấn luyện cho tiếng Việt, dựa trên kiến trúc RoBERTa. Phiên bản \texttt{vinai/phobert-base} có khoảng 135 triệu tham số, gồm 12 transformer layer, hidden size 768 và 12 attention head. Tokenizer của PhoBERT là BPE học trên tiếng Việt, nên một từ có thể được tách thành nhiều subword.
+
+PhoBERT được tiền huấn luyện bằng mục tiêu masked language modeling trên ngữ liệu tiếng Việt. Khác với embedding tĩnh của TextCNN, mỗi token sau 12 layer là một biểu diễn \emph{mang ngữ cảnh}: cùng một từ có thể có vector khác nhau tùy câu. Đây là lý do PhoBERT phù hợp hơn với các câu có phủ định, mức độ hoặc trật tự từ phức tạp.
+
+\subsection{Tokenizer và \texttt{[CLS]}}
+
+Đầu vào của nhánh PhoBERT là câu đã tách từ, được tokenizer chuyển thành:
 
 \[
-\mathbf{h} = \text{PhoBERT}(x)_{[\text{CLS}]}.
+\text{input\_ids}\in\mathbb{N}^{B\times128},\qquad
+\text{attention\_mask}\in\{0,1\}^{B\times128}.
+\]
+
+Sau 12 layer, \texttt{last\_hidden\_state} có shape \(B\times128\times768\). Đề tài lấy vector \texttt{[CLS]} ở vị trí đầu:
+
+\[
+\mathbf{h} = \text{PhoBERT}(x)_{[\text{CLS}]}\in\mathbb{R}^{B\times768}.
+\]
+
+Hình \ref{fig:phobert-frozen} minh họa luồng này. \texttt{[CLS]} là biểu diễn tổng hợp mức câu được pretraining học; đây là lựa chọn đơn giản, ít tham số. Mean-pooling các token hoặc attention-pooling là các phương án thay thế cần thử trong tương lai.
+
+\subsection{Đóng băng encoder}
+
+Trong đề tài, toàn bộ 12 layer của PhoBERT được \textbf{đóng băng} (frozen): không cập nhật trọng số, không backprop xuyên qua encoder. Chỉ vector \texttt{[CLS]} được trích một lần và cache thành file \texttt{.npy} cho train/dev/test.
+
+Cách làm này có ba lý do:
+
+\begin{itemize}[leftmargin=1.2cm]
+  \item \textbf{CPU-only}: fine-tune 135M tham số trên CPU rất chậm và khó lặp lại thí nghiệm.
+  \item \textbf{Dữ liệu nhỏ}: 11.426 câu train dễ gây overfit nếu fine-tune toàn bộ.
+  \item \textbf{Tái lập}: embedding cache giúp mọi seed dùng đúng một biểu diễn, giảm nhiễu huấn luyện.
+\end{itemize}
+
+Hệ quả là mô hình không thích nghi được với miền mới và không sửa được lỗi biểu diễn của PhoBERT. Fine-tune 1--2 layer cuối hoặc LoRA là hướng phát triển tự nhiên.
+
+\subsection{Head phân loại}
+
+Vector \texttt{[CLS]} 768 chiều đi qua head tự xây:
+
+\[
+\mathbf{z} = \mathrm{Dropout}_{0.3}\left(\mathrm{ReLU}\left(\mathbf{W}_h\mathbf{h}+\mathbf{b}_h\right)\right)
+\in\mathbb{R}^{B\times256}.
 \]
 
 Sau đó:
 
 \[
-\mathbf{z} = \mathrm{Dropout}(\mathrm{ReLU}(\mathbf{W}\mathbf{h} + \mathbf{b})),
+\boldsymbol{\ell}_s = \mathbf{W}_s\mathbf{z}+\mathbf{b}_s\in\mathbb{R}^{B\times3},
+\qquad
+\boldsymbol{\ell}_t = \mathbf{W}_t\mathbf{z}+\mathbf{b}_t\in\mathbb{R}^{B\times4}.
 \]
 
-và hai head dự đoán sentiment/topic. Cách này giữ chi phí huấn luyện thấp trên CPU nhưng vẫn tận dụng biểu diễn ngữ nghĩa mạnh của PhoBERT.
+Head có LayerNorm trước phép chiếu, một lớp ẩn 256, ReLU và dropout 0.3. Toàn bộ head chỉ khoảng 0.20 triệu tham số, trong khi encoder khoảng 135 triệu tham số frozen.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.78\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.38cm,
+  arr/.style={-{Latex[length=1.7mm]}, thick, color=sgublue}
+]
+\node[trainbox, text width=4.8cm] (text) {Câu đã tách từ};
+\node[trainbox, below=of text, text width=4.8cm] (tok) {PhoBERT BPE tokenizer\\\texttt{input\_ids}, \texttt{attention\_mask}\\$B\times128$};
+\node[frozenbox, below=of tok, text width=4.8cm] (enc) {12 $\times$ Transformer encoder (frozen)\\$B\times128\times768$};
+\node[trainbox, below=of enc, text width=4.8cm] (cls) {\texttt{[CLS]} pooling\\$B\times768$};
+\node[trainbox, below=of cls, text width=4.8cm] (head) {LayerNorm + Linear\\$768\to256$ + ReLU + Dropout};
+\node[trainbox, below left=0.5cm and 0.2cm of head] (sent) {Sentiment head\\$B\times3$};
+\node[trainbox, below right=0.5cm and 0.2cm of head] (topic) {Topic head\\$B\times4$};
+\draw[arr] (text) -- (tok);
+\draw[arr] (tok) -- (enc);
+\draw[arr] (enc) -- (cls);
+\draw[arr] (cls) -- (head);
+\draw[arr] (head) -- (sent);
+\draw[arr] (head) -- (topic);
+\end{tikzpicture}}
+\caption{Nhánh PhoBERT frozen: tokenizer, 12 layer đóng băng, \texttt{[CLS]} 768 chiều và head tự xây.}
+\label{fig:phobert-frozen}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Tensor shape của nhánh PhoBERT}
+\label{tab:phobert-shapes}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Thành phần & Shape \\
+\midrule
+\texttt{input\_ids} & \(B\times128\) \\
+\texttt{attention\_mask} & \(B\times128\) \\
+\texttt{last\_hidden\_state} & \(B\times128\times768\) \\
+\texttt{[CLS]} & \(B\times768\) \\
+Shared hidden & \(B\times256\) \\
+Sentiment logits & \(B\times3\) \\
+Topic logits & \(B\times4\) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[H]
+\centering
+\caption{Tham số nhánh PhoBERT}
+\label{tab:phobert-params}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Thành phần & Tham số & Trạng thái \\
+\midrule
+PhoBERT encoder & khoảng 135.0M & frozen \\
+Head tự xây & khoảng 0.20M & trainable \\
+\midrule
+Tổng & khoảng 135.2M & chỉ 0.20M trainable \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Đánh đổi}
+
+PhoBERT cho biểu diễn ngữ nghĩa tốt hơn TextCNN nhưng có chi phí lớn hơn: khoảng 135M tham số và 63.68 ms/câu trên CPU, so với 0.41M tham số và khoảng 2.30 ms/câu của student TextCNN. Việc đóng băng encoder là điểm cân bằng giữa chất lượng và khả năng chạy trên CPU; đổi lại, mô hình không học được đặc trưng riêng của UIT-VSFC.
 
 \section{Keyword-aware topic head}
 
-Phân tích lỗi cho thấy các cụm như \texttt{giảng\_viên}, \texttt{cơ\_sở}, \texttt{vật\_chất}, \texttt{chương\_trình} là tín hiệu miền rất mạnh. Nhóm bổ sung 12 đặc trưng:
+Phân tích lỗi cho thấy các cụm như \texttt{giảng\_viên}, \texttt{cơ\_sở}, \texttt{vật\_chất}, \texttt{chương\_trình} là tín hiệu miền rất mạnh. Tuy nhiên, PhoBERT frozen có thể bỏ qua các tín hiệu từ vựng này nếu biểu diễn \texttt{[CLS]} không đủ nhạy với chủ đề. Nhóm bổ sung một keyword branch gồm 12 đặc trưng, chia thành ba nhóm cho mỗi topic:
 
-\begin{itemize}[leftmargin=1.2cm]
-  \item Với mỗi trong 4 topic: có keyword xuất hiện không.
-  \item Mật độ keyword trong câu.
-  \item Keyword có nằm trong 3 token cuối không.
-\end{itemize}
+\begin{table}[H]
+\centering
+\caption{12 đặc trưng keyword}
+\label{tab:keyword-features}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Nhóm & Số chiều & Mô tả \\
+\midrule
+Presence & 4 & keyword của topic có xuất hiện trong câu không \\
+Density & 4 & số keyword / số token của câu \\
+Last-3 presence & 4 & keyword có nằm trong 3 token cuối không \\
+\midrule
+Tổng & 12 & 4 topic $\times$ 3 loại đặc trưng \\
+\bottomrule
+\end{tabular}
+\end{table}
 
-Topic head nhận concatenation của shared hidden và vector keyword:
+Bảng \ref{tab:keyword-features} liệt kê 12 đặc trưng; Hình \ref{fig:keyword-head} minh họa cách nối. Với mỗi topic, danh sách keyword được xây từ thống kê train; ví dụ topic \texttt{lecturer} gồm \texttt{giảng\_viên}, \texttt{thầy}, \texttt{cô}, \texttt{dạy}; topic \texttt{facility} gồm \texttt{phòng}, \texttt{máy\_chiếu}, \texttt{cơ\_sở}, \texttt{vật\_chất}. Keyword không được fit trên test.
+
+Topic head nhận concatenation của shared hidden \(\mathbf{z}\) và vector keyword \(\mathbf{k}\):
 
 \[
-\mathbf{u} = [\mathbf{z}; \mathbf{k}], \qquad
-\boldsymbol{\ell}_t = \mathbf{W}_t \mathbf{u} + \mathbf{b}_t + \alpha \mathbf{W}_k \mathbf{k}.
+\mathbf{u} = [\mathbf{z}; \mathbf{k}] \in \mathbb{R}^{B\times268},
+\qquad
+\boldsymbol{\ell}_t = \mathbf{W}_t \mathbf{u} + \mathbf{b}_t + \alpha \mathbf{W}_k \mathbf{k},
 \]
+
+với \(\alpha=1\). Thành phần \(\mathbf{W}_k\mathbf{k}\) là một keyword head tuyến tính \(12\to4\), đóng vai trò residual: topic head vẫn học từ ngữ cảnh, keyword head bổ sung bằng chứng từ vựng trực tiếp.
+
+\begin{figure}[H]
+\centering
+\resizebox{0.82\textwidth}{!}{%
+\begin{tikzpicture}[
+  node distance=0.5cm,
+  arr/.style={-{Latex[length=1.7mm]}, thick, color=sgublue},
+  kwarr/.style={-{Latex[length=1.7mm]}, thick, color=kworange}
+]
+\node[trainbox] (z) at (0,1.1) {Shared \(\mathbf{z}\)\\$B\times256$};
+\node[kwbox] (k) at (0,-1.1) {Keyword \(\mathbf{k}\)\\$B\times12$};
+\node[trainbox] (cat) at (3.0,1.1) {Concat \(\mathbf{u}\)\\$B\times268$};
+\node[trainbox] (topic) at (5.6,1.1) {Topic head\\$B\times4$};
+\node[trainbox] (kwhead) at (3.0,-1.1) {Keyword head\\$12\to4$};
+\node[trainbox] (sum) at (8.3,0) {Cộng logits\\$B\times4$};
+\node[trainbox] (out) at (10.5,0) {Chủ đề};
+\draw[arr] (z) -- (cat);
+\draw[kwarr] (k) -- (cat);
+\draw[arr] (cat) -- (topic);
+\draw[kwarr] (k) -- (kwhead);
+\draw[arr] (topic) -- (sum);
+\draw[kwarr] (kwhead) -- (sum);
+\draw[arr] (sum) -- (out);
+\end{tikzpicture}}
+\caption{Keyword-aware topic head: keyword vừa được concat với shared hidden, vừa đi qua keyword head để cộng residual vào logits.}
+\label{fig:keyword-head}
+\end{figure}
 
 Thêm một auxiliary loss buộc keyword head học trực tiếp từ keyword:
 
@@ -449,7 +726,30 @@ Thêm một auxiliary loss buộc keyword head học trực tiếp từ keyword:
 \mathcal{L} = \mathcal{L}_s + \lambda_t \mathcal{L}_t + \beta \mathcal{L}_{kw},
 \end{equation}
 
-với \(\beta=0.5\). Nhóm cũng dùng \texttt{sqrt\_balanced} class weight để giảm thiên vị về lớp đa số.
+với \(\beta=0.5\). Nhóm cũng dùng \texttt{sqrt\_balanced} class weight để giảm thiên vị về lớp đa số. Keyword branch có hai mặt: nó tăng khả năng giải thích và giúp topic-F1, nhưng nếu keyword xuất hiện trong ngữ cảnh khác nghĩa, mô hình có thể bị nhiễu. Vì vậy keyword chỉ là tín hiệu bổ sung, không thay thế hoàn toàn ngữ cảnh PhoBERT.
+
+\section{So sánh kiến trúc TextCNN và PhoBERT}
+
+Bảng \ref{tab:model-compare} tóm tắt khác biệt giữa hai nhánh. Cả hai dùng chung giao diện shared hidden 256 và hai head, nhưng khác nhau ở cách tạo biểu diễn: TextCNN học n-gram cục bộ từ đầu, còn PhoBERT dùng 12 layer pretrained đóng băng.
+
+\begin{table}[H]
+\centering
+\caption{So sánh hai nhánh encoder}
+\label{tab:model-compare}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Tiêu chí & TextCNN & PhoBERT frozen \\
+\midrule
+Đầu vào & token id, max 48 & BPE id, max 128 \\
+Encoder & conv 3/4/5 & 12-layer Transformer \\
+Pretrained & không & có \\
+Tham số & khoảng 0.41M & khoảng 135.2M \\
+Trainable & toàn bộ & head khoảng 0.20M \\
+Ngữ cảnh & cục bộ & toàn câu \\
+CPU & rất nhanh & chậm hơn \\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \section{Knowledge distillation}
 
