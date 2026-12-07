@@ -4,7 +4,7 @@
 
 **Người trình bày:** Đinh Quang Minh  
 **Thời lượng:** 15 phút  
-**Số slide:** 18
+**Số slide:** 19
 
 ---
 
@@ -31,10 +31,10 @@ Khi tập, không cần đọc thuộc từng chữ. Nên nhớ:
 | Thời gian | Slide | Nội dung |
 |---|---|---|
 | 0:00–0:30 | 1 | Bìa, giới thiệu |
-| 0:30–3:30 | 2–5 | Phần 1: bài toán, mục tiêu, kiến trúc, demo |
-| 3:30–7:30 | 6–10 | Phần 2: dữ liệu, TextCNN, PhoBERT, keyword |
-| 7:30–14:00 | 11–17 | Phần 3: kết quả, kiểm định, distillation, calibration, robustness, kết luận |
-| 14:00–15:00 | 18 | Q&A |
+| 0:30–4:00 | 2–6 | Phần 1: bối cảnh, bài toán, mục tiêu, kiến trúc, demo |
+| 4:00–7:30 | 7–11 | Phần 2: EDA, TextCNN, PhoBERT, keyword |
+| 7:30–14:00 | 12–18 | Phần 3: kết quả, kiểm định, distillation, calibration, robustness, kết luận |
+| 14:00–15:00 | 19 | Q&A |
 
 ---
 
@@ -66,7 +66,27 @@ Khi tập, không cần đọc thuộc từng chữ. Nên nhớ:
 
 ---
 
-## Slide 3 — Bài toán và mục tiêu (0:50)
+## Slide 3 — Bối cảnh và bộ dữ liệu UIT-VSFC (0:50)
+
+**Cue:** Bối cảnh → UIT-VSFC → split/nhãn → ví dụ.
+
+**Lời nói:**
+
+> Trước khi vào bài toán, mình giới thiệu bối cảnh và dữ liệu.
+>
+> Trong trường đại học, sinh viên gửi phản hồi về giảng viên, chương trình đào tạo và cơ sở vật chất. Nhà trường cần biết câu nào tiêu cực và nói về vấn đề gì để ưu tiên xử lý, thay vì đọc thủ công từng câu.
+>
+> Nhóm dùng UIT-VSFC, bộ dữ liệu phản hồi sinh viên tiếng Việt. Dữ liệu có 16.175 câu: 11.426 train, 1.583 dev và 3.166 test. Mỗi câu có một nhãn cảm xúc gồm negative, neutral, positive; và một nhãn chủ đề gồm lecturer, training_program, facility, others.
+>
+> Vì mỗi câu có đồng thời hai nhãn, nhóm chọn multi-task: một encoder, hai head, chia sẻ biểu diễn.
+>
+> Ví dụ: “Thầy dạy nhiệt tình nhưng phòng học thiếu máy chiếu.” Câu này có tín hiệu positive + lecturer, nhưng cũng có tín hiệu negative + facility. Đây cũng là lý do bài toán single-label theo chủ đề là một giới hạn cần nói rõ.
+
+**Chuyển:** “Từ bối cảnh đó, mình phát biểu bài toán và mục tiêu cụ thể.”
+
+---
+
+## Slide 4 — Bài toán và mục tiêu (0:50)
 
 **Cue:** Một câu → hai output → bốn mục tiêu → giới hạn single-label.
 
@@ -84,7 +104,7 @@ Khi tập, không cần đọc thuộc từng chữ. Nên nhớ:
 
 ---
 
-## Slide 4 — Kiến trúc mô hình tự xây (1:10)
+## Slide 5 — Kiến trúc mô hình tự xây (1:10)
 
 **Cue:** Chỉ vào sơ đồ theo thứ tự: input → tokenizer → hai nhánh → shared → hai head → keyword → loss.
 
@@ -108,7 +128,7 @@ Khi tập, không cần đọc thuộc từng chữ. Nên nhớ:
 
 ---
 
-## Slide 5 — Demo và ý nghĩa thực tế (0:35)
+## Slide 6 — Demo và ý nghĩa thực tế (0:35)
 
 **Cue:** Demo có gì → bảng triage → thông điệp hỗ trợ con người.
 
@@ -124,7 +144,7 @@ Khi tập, không cần đọc thuộc từng chữ. Nên nhớ:
 
 ---
 
-## Slide 6 — Phần 2: Dữ liệu & mô hình (0:15)
+## Slide 7 — Phần 2: Dữ liệu & mô hình (0:15)
 
 **Cue:** Chuyển ý ngắn.
 
@@ -134,7 +154,7 @@ Khi tập, không cần đọc thuộc từng chữ. Nên nhớ:
 
 ---
 
-## Slide 7 — Dữ liệu và EDA (0:50)
+## Slide 8 — Dữ liệu và EDA (0:50)
 
 **Cue:** 16.175 → mất cân bằng → p95 → max_len.
 
@@ -152,7 +172,7 @@ Khi tập, không cần đọc thuộc từng chữ. Nên nhớ:
 
 ---
 
-## Slide 8 — TextCNN (0:50)
+## Slide 9 — TextCNN (0:50)
 
 **Cue:** Token → embedding → conv → max-pool → 300 → 256 → head.
 
@@ -170,7 +190,7 @@ Khi tập, không cần đọc thuộc từng chữ. Nên nhớ:
 
 ---
 
-## Slide 9 — PhoBERT: kiến trúc và cách dùng (1:20)
+## Slide 10 — PhoBERT: kiến trúc và cách dùng (1:20)
 
 **Cue:** PhoBERT là gì → tokenizer → 12 layer → `[CLS]` → frozen → head.
 
@@ -194,7 +214,7 @@ Khi tập, không cần đọc thuộc từng chữ. Nên nhớ:
 
 ---
 
-## Slide 10 — Keyword-aware head (0:55)
+## Slide 11 — Keyword-aware head (0:55)
 
 **Cue:** 12 features → concat 268 → topic head; keyword head → residual → aux loss.
 
@@ -212,7 +232,7 @@ Khi tập, không cần đọc thuộc từng chữ. Nên nhớ:
 
 ---
 
-## Slide 11 — Phần 3: Kết quả & kết luận (0:15)
+## Slide 12 — Phần 3: Kết quả & kết luận (0:15)
 
 **Cue:** Chuyển ý.
 
@@ -222,7 +242,7 @@ Khi tập, không cần đọc thuộc từng chữ. Nên nhớ:
 
 ---
 
-## Slide 12 — Thực nghiệm và kết quả chính (1:00)
+## Slide 13 — Thực nghiệm và kết quả chính (1:00)
 
 **Cue:** Setup → đọc 3 dòng → keyword-aware.
 
@@ -240,7 +260,7 @@ Khi tập, không cần đọc thuộc từng chữ. Nên nhớ:
 
 ---
 
-## Slide 13 — Kết quả 3 seed (0:50)
+## Slide 14 — Kết quả 3 seed (0:50)
 
 **Cue:** Mean ± std → keyword-aware tốt nhất → phương sai joint.
 
@@ -256,7 +276,7 @@ Khi tập, không cần đọc thuộc từng chữ. Nên nhớ:
 
 ---
 
-## Slide 14 — Kiểm định thống kê (0:50)
+## Slide 15 — Kiểm định thống kê (0:50)
 
 **Cue:** McNemar + bootstrap → topic/joint nhất quán → sentiment chưa đủ.
 
@@ -274,7 +294,7 @@ Khi tập, không cần đọc thuộc từng chữ. Nên nhớ:
 
 ---
 
-## Slide 15 — Distillation (1:00)
+## Slide 16 — Distillation (1:00)
 
 **Cue:** Teacher → student → thông số → trade-off.
 
@@ -294,7 +314,7 @@ Khi tập, không cần đọc thuộc từng chữ. Nên nhớ:
 
 ---
 
-## Slide 16 — Calibration và robustness (0:50)
+## Slide 17 — Calibration và robustness (0:50)
 
 **Cue:** ECE giảm → mất dấu yếu nhất → student bền hơn.
 
@@ -310,7 +330,7 @@ Khi tập, không cần đọc thuộc từng chữ. Nên nhớ:
 
 ---
 
-## Slide 17 — Hạn chế và kết luận (0:45)
+## Slide 18 — Hạn chế và kết luận (0:45)
 
 **Cue:** Hạn chế → kết quả chính → hướng phát triển.
 
@@ -328,7 +348,7 @@ Khi tập, không cần đọc thuộc từng chữ. Nên nhớ:
 
 ---
 
-## Slide 18 — Q&A (1:00)
+## Slide 19 — Q&A (1:00)
 
 **Lời nói:**
 
@@ -656,11 +676,11 @@ Không chỉ train model: có baseline, 3 seed, kiểm định, calibration, rob
 
 # PHẦN D — CHECKLIST TRƯỚC KHI THUYẾT TRÌNH
 
-- [ ] Mở đúng file `slides/main.pdf`, đúng 18 slide.
+- [ ] Mở đúng file `slides/main.pdf`, đúng 19 slide.
 - [ ] Kiểm tra font Arial/Times New Roman hiển thị đúng.
-- [ ] Tập nói slide 4, 9, 10 ít nhất 2 lần.
+- [ ] Tập nói slide 5, 10, 11 ít nhất 2 lần.
 - [ ] Chuẩn bị sẵn câu trả lời cho “vì sao frozen?” và “vì sao single-label?”.
-- [ ] Canh thời gian: hết phần 1 trước 3:30, hết phần 2 trước 7:30.
+- [ ] Canh thời gian: hết phần 1 trước 4:00, hết phần 2 trước 7:30.
 - [ ] Dành 1 phút cuối cho Q&A.
 - [ ] Mang theo bản PDF và một bản in dự phòng.
 
@@ -670,15 +690,16 @@ Không chỉ train model: có baseline, 3 seed, kiểm định, calibration, rob
 
 Nếu đang chậm tiến độ, dùng các câu chốt sau:
 
-- Slide 3: “Bài toán là hai output, bốn mục tiêu, và giới hạn single-label.”
-- Slide 4: “Một encoder, shared 256, hai head, keyword bổ sung cho topic.”
-- Slide 7: “Dữ liệu mất cân bằng, nên dùng macro-F1.”
-- Slide 8: “TextCNN nhẹ, nhanh, nhưng chỉ thấy ngữ cảnh cục bộ.”
-- Slide 9: “PhoBERT frozen cho ngữ cảnh tốt, chỉ train head 0.20M.”
-- Slide 10: “Keyword tăng topic và joint, nhưng không thay thế ngữ cảnh.”
-- Slide 12: “Keyword-aware đạt 0.7788 / 0.7633 / 0.8054 ở seed 42.”
-- Slide 13: “Qua 3 seed, keyword-aware vẫn tốt nhất và ổn định hơn.”
-- Slide 14: “Topic và joint nhất quán; sentiment chưa đủ bằng chứng.”
-- Slide 15: “Student nhỏ hơn 332 lần, nhanh hơn 27.6 lần.”
-- Slide 16: “Calibration giảm ECE mạnh; mất dấu là điểm yếu nhất.”
-- Slide 17: “Đã xây pipeline có thể đo, kiểm định, nén và triển khai trên CPU.”
+- Slide 3: “UIT-VSFC có 16.175 câu, hai nhãn cho mỗi câu.”
+- Slide 4: “Bài toán là hai output, bốn mục tiêu, và giới hạn single-label.”
+- Slide 5: “Một encoder, shared 256, hai head, keyword bổ sung cho topic.”
+- Slide 8: “Dữ liệu mất cân bằng, nên dùng macro-F1.”
+- Slide 9: “TextCNN nhẹ, nhanh, nhưng chỉ thấy ngữ cảnh cục bộ.”
+- Slide 10: “PhoBERT frozen cho ngữ cảnh tốt, chỉ train head 0.20M.”
+- Slide 11: “Keyword tăng topic và joint, nhưng không thay thế ngữ cảnh.”
+- Slide 13: “Keyword-aware đạt 0.7788 / 0.7633 / 0.8054 ở seed 42.”
+- Slide 14: “Qua 3 seed, keyword-aware vẫn tốt nhất và ổn định hơn.”
+- Slide 15: “Topic và joint nhất quán; sentiment chưa đủ bằng chứng.”
+- Slide 16: “Student nhỏ hơn 332 lần, nhanh hơn 27.6 lần.”
+- Slide 17: “Calibration giảm ECE mạnh; mất dấu là điểm yếu nhất.”
+- Slide 18: “Đã xây pipeline có thể đo, kiểm định, nén và triển khai trên CPU.”

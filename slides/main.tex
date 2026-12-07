@@ -100,7 +100,51 @@ và Chủ đề Phản hồi Sinh viên Tiếng Việt}\\[0.05cm]
 \end{frame}
 
 % ==================== 2. PHẦN 1 ====================
-\partslide{1}{BÀI TOÁN \& GIẢI PHÁP}{Bài toán, mục tiêu, pipeline, demo}
+\partslide{1}{BÀI TOÁN \& GIẢI PHÁP}{Bối cảnh, bài toán, mục tiêu, kiến trúc, demo}
+
+% ==================== 3. BỐI CẢNH + DATASET ====================
+\begin{frame}{Bối cảnh và bộ dữ liệu UIT-VSFC}
+\footnotesize
+\begin{columns}[T]
+\begin{column}{0.47\textwidth}
+\begin{block}{Bối cảnh}
+Sinh viên gửi phản hồi về giảng viên, chương trình, cơ sở vật chất. Cần biết câu nào tiêu cực và nói về gì để ưu tiên xử lý.
+\end{block}
+
+\begin{block}{Vì sao multi-task?}
+Mỗi câu có đồng thời nhãn cảm xúc và chủ đề; hai tín hiệu bổ trợ, chia sẻ một encoder.
+\end{block}
+\end{column}
+\begin{column}{0.51\textwidth}
+\begin{center}
+\begin{tabular}{@{}lr@{}}
+\toprule
+Split & Số câu \\
+\midrule
+Train & 11.426 \\
+Dev & 1.583 \\
+Test & 3.166 \\
+\midrule
+Tổng & 16.175 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\vspace{0.1cm}
+\textbf{Nhãn:}
+\begin{itemize}
+  \item Sentiment: negative, neutral, positive.
+  \item Topic: lecturer, training\_program, facility, others.
+\end{itemize}
+\end{column}
+\end{columns}
+
+\vspace{0.02cm}
+\begin{block}{Ví dụ}
+\textit{“Thầy dạy nhiệt tình nhưng phòng học thiếu máy chiếu.”}\\
+$\Rightarrow$ positive + lecturer; \quad negative + facility.
+\end{block}
+\end{frame}
 
 % ==================== 3. BÀI TOÁN + MỤC TIÊU ====================
 \begin{frame}{Bài toán và mục tiêu}
@@ -219,47 +263,36 @@ positive + lecturer & Ghi nhận, nhân rộng \\
 \end{frame}
 
 % ==================== 6. PHẦN 2 ====================
-\partslide{2}{DỮ LIỆU \& MÔ HÌNH}{UIT-VSFC, EDA, TextCNN, PhoBERT, keyword-aware}
+\partslide{2}{DỮ LIỆU \& MÔ HÌNH}{EDA, TextCNN, PhoBERT, keyword-aware}
 
-% ==================== 7. DATASET + EDA ====================
-\begin{frame}{Dữ liệu và EDA: những con số định hướng}
+% ==================== 7. EDA ====================
+\begin{frame}{EDA: dữ liệu định hướng thiết kế}
 \begin{columns}[T]
-\begin{column}{0.47\textwidth}
-\begin{tabular}{@{}lr@{}}
-\toprule
-Split & Số câu \\
-\midrule
-Train & 11.426 \\
-Dev & 1.583 \\
-Test & 3.166 \\
-\midrule
-Tổng & 16.175 \\
-\bottomrule
-\end{tabular}
-
-\vspace{0.25cm}
+\begin{column}{0.48\textwidth}
+\begin{block}{Mất cân bằng}
 \begin{itemize}
-  \item Sentiment: negative, neutral, positive.
-  \item Topic: lecturer, training\_program, facility, others.
   \item \texttt{neutral} chỉ \good{4.0\%} train.
   \item \texttt{lecturer} chiếm \good{71.5\%} train.
-\end{itemize}
-\end{column}
-\begin{column}{0.50\textwidth}
-\begin{block}{EDA rút gọn}
-\begin{itemize}
-  \item p95 độ dài: \good{33 token} $\Rightarrow$ TextCNN 48, PhoBERT 128.
   \item \texttt{facility} gần như luôn tiêu cực: \good{474/497} câu.
+\end{itemize}
+\end{block}
+\end{column}
+\begin{column}{0.48\textwidth}
+\begin{block}{Độ dài và chất lượng}
+\begin{itemize}
+  \item p95 độ dài: \good{33 token}.
+  \item TextCNN dùng 48; PhoBERT dùng 128.
   \item Không có trùng lặp giữa train/dev/test.
   \item 1 câu trùng nội bộ trong train.
 \end{itemize}
 \end{block}
-
-\begin{alertblock}{Hệ quả}
-Dùng macro-F1, class weight, per-class; cẩn thận shortcut “facility = negative”.
-\end{alertblock}
 \end{column}
 \end{columns}
+
+\vspace{0.2cm}
+\begin{alertblock}{Hệ quả thiết kế}
+Dùng macro-F1, class weight, per-class; cẩn thận shortcut “facility = negative”.
+\end{alertblock}
 \end{frame}
 
 % ==================== 8. TEXTCNN ====================

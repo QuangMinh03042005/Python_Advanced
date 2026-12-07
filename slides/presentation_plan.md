@@ -7,10 +7,10 @@ Người trình bày: **Đinh Quang Minh** (nhóm trưởng).
 | Phần | Slide | Nội dung | Thời lượng |
 |---|---|---|---:|
 | Mở đầu | 1 | Bìa, giới thiệu | 0:30 |
-| Phần 1 | 2–5 | Bài toán, mục tiêu, kiến trúc, demo | 3:00 |
-| Phần 2 | 6–10 | Dữ liệu, TextCNN, PhoBERT, keyword | 4:00 |
-| Phần 3 | 11–17 | Kết quả, 3 seed, kiểm định, distillation, calibration, robustness, kết luận | 6:30 |
-| Q&A | 18 | Cảm ơn và trả lời câu hỏi | 1:00 |
+| Phần 1 | 2–6 | Bối cảnh, dữ liệu, bài toán, mục tiêu, kiến trúc, demo | 3:30 |
+| Phần 2 | 7–11 | EDA, TextCNN, PhoBERT, keyword | 3:30 |
+| Phần 3 | 12–18 | Kết quả, 3 seed, kiểm định, distillation, calibration, robustness, kết luận | 6:30 |
+| Q&A | 19 | Cảm ơn và trả lời câu hỏi | 1:00 |
 
 Tổng: khoảng **15 phút**.
 
@@ -22,18 +22,25 @@ Tổng: khoảng **15 phút**.
 - Giới thiệu tên đề tài, nhóm, GVHD.
 - Câu dẫn: “Phản hồi sinh viên rất nhiều, nhưng làm sao biến nó thành tín hiệu có thể hành động?”
 
-### 0:30–3:30 — Phần 1: Bài toán & giải pháp
+### 0:30–4:00 — Phần 1: Bối cảnh, bài toán & giải pháp
 
 **Slide 2 — Phân đoạn Phần 1**
 - Nói: “Phần 1 trả lời hệ thống làm gì và vì sao cần.”
 
-**Slide 3 — Bài toán và mục tiêu**
-- Một câu có thể vừa tích cực về giảng viên, vừa tiêu cực về cơ sở vật chất.
-- Hai output: sentiment + topic.
+**Slide 3 — Bối cảnh và bộ dữ liệu UIT-VSFC**
+- Sinh viên gửi phản hồi về giảng viên, chương trình, cơ sở vật chất.
+- UIT-VSFC: 16.175 câu; 11.426 train / 1.583 dev / 3.166 test.
+- 3 nhãn cảm xúc; 4 nhãn chủ đề.
+- Ví dụ: “Thầy dạy nhiệt tình nhưng phòng học thiếu máy chiếu.”
+- Vì sao multi-task: mỗi câu có hai nhãn, chia sẻ một encoder.
+
+**Slide 4 — Bài toán và mục tiêu**
+- Đầu vào: một câu phản hồi.
+- Đầu ra: sentiment 3 lớp + topic 4 lớp.
 - Nêu 4 mục tiêu: so sánh TextCNN/PhoBERT, keyword-aware, 3 seed, distillation.
 - Nhấn mạnh: topic là single-label.
 
-**Slide 4 — Kiến trúc mô hình tự xây**
+**Slide 5 — Kiến trúc mô hình tự xây**
 - Chỉ vào sơ đồ: input → tokenizer → hai nhánh encoder.
 - TextCNN: `B×48 → B×48×100 → B×300 → B×256`.
 - PhoBERT frozen: `B×128 → B×768 → B×256`.
@@ -41,7 +48,7 @@ Tổng: khoảng **15 phút**.
 - Keyword `B×12` → concat 268 → topic head; auxiliary loss.
 - Nói rõ: phần tự xây là shared projection, hai head, keyword branch, auxiliary loss.
 
-**Slide 5 — Demo và ý nghĩa**
+**Slide 6 — Demo và ý nghĩa**
 - Model selector teacher/student; confidence đã calibration.
 - Top-2, keyword, latency, cảnh báo multi-topic.
 - Bảng triage: negative + lecturer/facility/training.
@@ -49,31 +56,31 @@ Tổng: khoảng **15 phút**.
 
 Chuyển: “Sang phần dữ liệu và mô hình.”
 
-### 3:30–7:30 — Phần 2: Dữ liệu & mô hình
+### 4:00–7:30 — Phần 2: Dữ liệu & mô hình
 
-**Slide 6 — Phân đoạn Phần 2**
+**Slide 7 — Phân đoạn Phần 2**
 - Nói: “Phần 2 đi vào dữ liệu và hai nhánh mô hình.”
 
-**Slide 7 — Dữ liệu và EDA**
-- 16.175 câu; train/dev/test.
+**Slide 8 — EDA**
 - neutral 4%, lecturer 71.5%, facility 474/497 negative.
 - p95 = 33 token: TextCNN 48, PhoBERT 128.
+- Không trùng lặp giữa train/dev/test; 1 câu trùng nội bộ.
 - Vì sao dùng macro-F1.
 
-**Slide 8 — TextCNN**
+**Slide 9 — TextCNN**
 - Token `B×48` → embedding `B×48×100`.
 - Conv 3/4/5 + max-pool → concat `B×300`.
 - Linear 300→256 → hai head.
 - 0.41M tham số; huấn luyện từ đầu; nhẹ nhưng ngữ cảnh cục bộ.
 
-**Slide 9 — PhoBERT**
+**Slide 10 — PhoBERT**
 - PhoBERT base: RoBERTa, MLM tiếng Việt, 12 layer, 768 hidden, 12 head, khoảng 135M tham số.
 - Tokenizer BPE; max_len 128; `[CLS]` 768.
 - Encoder đóng băng: không cập nhật trọng số, cache `[CLS]`.
 - Head tự xây khoảng 0.20M tham số trainable.
 - Vì sao frozen: CPU-only, 11.426 câu train, tránh fine-tune 135M và overfit.
 
-**Slide 10 — Keyword-aware head**
+**Slide 11 — Keyword-aware head**
 - 12 đặc trưng: presence, density, last-3 cho 4 topic.
 - Concat `z` 256 + `k` 12 = 268 → topic head.
 - Keyword head `12→4` tạo residual.
@@ -83,38 +90,38 @@ Chuyển: “Kết quả thực nghiệm.”
 
 ### 7:30–14:00 — Phần 3: Kết quả & kết luận
 
-**Slide 11 — Phân đoạn Phần 3**
+**Slide 12 — Phân đoạn Phần 3**
 - Nói: “Phần 3 trả lời kết quả có tốt và bền vững không.”
 
-**Slide 12 — Thực nghiệm và kết quả chính**
+**Slide 13 — Thực nghiệm và kết quả chính**
 - Setup: CPU, 3 seed, chọn model bằng dev, test một lần.
 - Đọc 3 dòng quan trọng: TF-IDF, PhoBERT frozen, keyword-aware.
 - Keyword-aware: 0.7788 / 0.7633 / 0.8054 ở seed 42.
 
-**Slide 13 — Kết quả 3 seed**
+**Slide 14 — Kết quả 3 seed**
 - Mean ± std.
 - Keyword-aware tốt nhất cả 3 metric; phương sai joint thấp hơn frozen.
 
-**Slide 14 — Kiểm định thống kê**
+**Slide 15 — Kiểm định thống kê**
 - McNemar + bootstrap.
 - Topic/joint so với frozen nhất quán; joint so với TextCNN nhất quán; sentiment chưa đủ bằng chứng.
 
-**Slide 15 — Distillation**
+**Slide 16 — Distillation**
 - Teacher vs hard-label vs distilled.
 - 407K tham số, 1.55MB, 2.30ms/câu, nhanh hơn 27.6×.
 - Student gần ngang teacher ở topic.
 
-**Slide 16 — Calibration và robustness**
+**Slide 17 — Calibration và robustness**
 - Student overconfident trước calibration; temperature scaling giảm ECE mạnh.
 - Mất dấu là điểm yếu lớn nhất.
 - Teacher nhạy với emoji/shuffle; student bền vững hơn.
 
-**Slide 17 — Hạn chế và kết luận**
+**Slide 18 — Hạn chế và kết luận**
 - Hạn chế: chưa fine-tune, dataset nhỏ, single-label, teencode, chưa có CI/Docker.
 - Kết quả chính: keyword-aware 0.7760 / 0.7597 / 0.7989.
 - Hướng phát triển: fine-tune/LoRA, multi-label, cross-domain, augmentation, API.
 
-**Slide 18 — Q&A**
+**Slide 19 — Q&A**
 - Cảm ơn.
 - Mời câu hỏi.
 
@@ -140,8 +147,8 @@ Chuyển: “Kết quả thực nghiệm.”
 
 ## 4. Mẹo giữ 15 phút
 
-- Slide 4, 9, 10 là các slide mô hình mới; nói theo sơ đồ, không đọc từng chữ.
-- Slide 7 và 16 là hai slide dày; nói ý chính, không đọc bảng.
-- Slide 12–15 mỗi slide khoảng 1 phút.
-- Nếu chậm tiến độ, bỏ bớt 1–2 bullet ở slide 3 và 17.
+- Slide 5, 10, 11 là các slide mô hình mới; nói theo sơ đồ, không đọc từng chữ.
+- Slide 8 và 17 là hai slide dày; nói ý chính, không đọc bảng.
+- Slide 13–16 mỗi slide khoảng 1 phút.
+- Nếu chậm tiến độ, bỏ bớt 1–2 bullet ở slide 4 và 18.
 - Để dành ít nhất 1 phút cho Q&A.
