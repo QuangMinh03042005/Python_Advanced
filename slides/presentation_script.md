@@ -638,6 +638,429 @@ Topic logits cuối:
 
 ---
 
+## B.10. Ví dụ tính toán end-to-end
+
+> **Lưu ý:** đây là ví dụ đồ chơi để tính tay. Kiến trúc thật dùng embedding 100 chiều, 100 filter, kernel 3/4/5, shared 256, PhoBERT `[CLS]` 768 và 12 keyword. Các số dưới đây **không phải output của checkpoint thật**; mục đích là thấy rõ phép tính đi qua từng khối.
+
+### B.10.1. Câu đầu vào và token
+
+Câu ví dụ:
+
+```text
+"phòng học thiếu máy"
+```
+
+Giả sử tokenizer tách thành 4 token:
+
+```text
+["phòng", "học", "thiếu", "máy"]
+```
+
+Ánh xạ id:
+
+```text
+phòng = 12
+học   = 7
+thiếu = 21
+máy   = 15
+```
+
+Tensor đầu vào:
+
+```text
+input_ids = [[12, 7, 21, 15]]    shape B×L = 1×4
+```
+
+Nhãn thật:
+
+```text
+sentiment = negative
+topic     = facility
+```
+
+### B.10.2. TextCNN: embedding
+
+Giảm embedding còn 3 chiều để tính tay:
+
+| Token | Vector 3 chiều |
+|---|---|
+| phòng | `[0.2, -0.1, 0.4]` |
+| học | `[0.0, 0.3, 0.1]` |
+| thiếu | `[-0.3, 0.2, 0.0]` |
+| máy | `[0.1, -0.2, 0.5]` |
+
+Ma trận embedding:
+
+```text
+E = [[ 0.2, -0.1,  0.4],
+     [ 0.0,  0.3,  0.1],
+     [-0.3,  0.2,  0.0],
+     [ 0.1, -0.2,  0.5]]    shape 4×3
+```
+
+### B.10.3. TextCNN: convolution
+
+Giảm còn kernel 2, một filter:
+
+```text
+w = [0.5, -0.2, 0.3, 0.5, -0.2, 0.3]
+b = 0.1
+```
+
+Có 3 cửa sổ:
+
+**Cửa sổ 1: phòng + học**
+
+```text
+[0.2, -0.1, 0.4, 0.0, 0.3, 0.1]
+```
+
+Tích vô hướng:
+
+```text
+0.2·0.5 + (-0.1)·(-0.2) + 0.4·0.3
++ 0.0·0.5 + 0.3·(-0.2) + 0.1·0.3
+= 0.10 + 0.02 + 0.12 + 0.00 - 0.06 + 0.03
+= 0.21
+```
+
+Cộng bias:
+
+```text
+0.21 + 0.1 = 0.31
+```
+
+ReLU:
+
+```text
+ReLU(0.31) = 0.31
+```
+
+**Cửa sổ 2: học + thiếu**
+
+```text
+0.0·0.5 + 0.3·(-0.2) + 0.1·0.3
++ (-0.3)·0.5 + 0.2·(-0.2) + 0.0·0.3
+= 0 - 0.06 + 0.03 - 0.15 - 0.04 + 0
+= -0.22
+```
+
+Cộng bias:
+
+```text
+-0.22 + 0.1 = -0.12
+```
+
+ReLU:
+
+```text
+ReLU(-0.12) = 0
+```
+
+**Cửa sổ 3: thiếu + máy**
+
+```text
+(-0.3)·0.5 + 0.2·(-0.2) + 0.0·0.3
++ 0.1·0.5 + (-0.2)·(-0.2) + 0.5·0.3
+= -0.15 - 0.04 + 0 + 0.05 + 0.04 + 0.15
+= 0.05
+```
+
+Cộng bias:
+
+```text
+0.05 + 0.1 = 0.15
+```
+
+ReLU:
+
+```text
+ReLU(0.15) = 0.15
+```
+
+Max-pool:
+
+```text
+max(0.31, 0, 0.15) = 0.31
+```
+
+Vậy vector sau pooling (ví dụ 1 filter):
+
+```text
+p = [0.31]
+```
+
+Trong mô hình thật, có 3 kernel × 100 filter, nên vector là 300 chiều.
+
+### B.10.4. Shared projection
+
+Giảm shared còn 2 chiều:
+
+```text
+W_s = [[ 0.8, -0.5]]
+b_s = [0.1, 0.2]
+```
+
+Tính:
+
+```text
+z1 = 0.31·0.8 + 0.1 = 0.248 + 0.1 = 0.348
+z2 = 0.31·(-0.5) + 0.2 = -0.155 + 0.2 = 0.045
+```
+
+ReLU:
+
+```text
+z = [0.348, 0.045]
+```
+
+### B.10.5. Sentiment head và softmax
+
+Giả sử trọng số:
+
+```text
+negative: [1.0, -0.2], bias 0.1
+neutral:  [-0.1, 0.5], bias 0.0
+positive: [0.2, 0.1], bias -0.1
+```
+
+Logits:
+
+```text
+negative = 1.0·0.348 + (-0.2)·0.045 + 0.1 = 0.439
+neutral  = -0.1·0.348 + 0.5·0.045 + 0.0 = -0.0123
+positive = 0.2·0.348 + 0.1·0.045 - 0.1 = -0.0259
+```
+
+Softmax:
+
+```text
+e^0.439   = 1.551
+e^-0.0123 = 0.9878
+e^-0.0259 = 0.9744
+tổng      = 3.5132
+
+P(negative) = 1.551 / 3.5132 = 0.4415
+P(neutral)  = 0.9878 / 3.5132 = 0.2812
+P(positive) = 0.9744 / 3.5132 = 0.2773
+```
+
+Dự đoán: `negative`, confidence `0.4415`.
+
+Loss sentiment:
+
+```text
+L_s = -ln(0.4415) = 0.817
+```
+
+### B.10.6. Topic head và softmax
+
+Giả sử trọng số:
+
+```text
+lecturer:         [0.1, 0.2],  bias 0.0
+training_program: [-0.1, 0.1], bias 0.0
+facility:         [1.0, -0.2], bias 0.1
+others:           [0.0, 0.3],  bias -0.1
+```
+
+Logits:
+
+```text
+lecturer         = 0.1·0.348 + 0.2·0.045 + 0.0 = 0.0438
+training_program = -0.1·0.348 + 0.1·0.045 + 0.0 = -0.0303
+facility         = 1.0·0.348 + (-0.2)·0.045 + 0.1 = 0.439
+others           = 0.0·0.348 + 0.3·0.045 - 0.1 = -0.0865
+```
+
+Softmax:
+
+```text
+e^0.0438  = 1.0448
+e^-0.0303 = 0.9702
+e^0.439   = 1.5510
+e^-0.0865 = 0.9171
+tổng      = 4.4831
+
+P(lecturer)         = 0.2331
+P(training_program) = 0.2164
+P(facility)         = 0.3460
+P(others)           = 0.2046
+```
+
+Dự đoán: `facility`, confidence `0.3460`.
+
+Loss topic:
+
+```text
+L_t = -ln(0.3460) = 1.061
+```
+
+### B.10.7. Multi-task loss
+
+Với `λ_t = 1`:
+
+```text
+L = L_s + 1·L_t
+  = 0.817 + 1.061
+  = 1.878
+```
+
+Đây là loss tại một mẫu. Khi train, loss được lấy trung bình trên batch.
+
+### B.10.8. Keyword-aware: tính residual
+
+Giả sử 3 keyword feature đồ chơi cho facility:
+
+```text
+k = [1.0, 0.25, 1.0]
+```
+
+Ý nghĩa:
+
+- `1.0`: có keyword facility.
+- `0.25`: mật độ keyword.
+- `1.0`: keyword nằm trong 3 token cuối.
+
+Keyword head cho facility:
+
+```text
+w_fac = [0.6, 0.2, 0.4]
+b_fac = 0.05
+
+logit_kw_fac = 0.6·1.0 + 0.2·0.25 + 0.4·1.0 + 0.05
+             = 0.6 + 0.05 + 0.4 + 0.05
+             = 1.10
+```
+
+Giả sử keyword logits cho 3 topic còn lại:
+
+```text
+lecturer         = -0.175
+training_program = 0.050
+facility         = 1.100
+others           = -0.275
+```
+
+Cộng residual vào topic logits gốc:
+
+```text
+lecturer         = 0.0438 - 0.175  = -0.1312
+training_program = -0.0303 + 0.050 = 0.0197
+facility         = 0.439 + 1.100   = 1.539
+others           = -0.0865 - 0.275 = -0.3615
+```
+
+Softmax mới:
+
+```text
+e^-0.1312 = 0.8771
+e^0.0197  = 1.0199
+e^1.539   = 4.660
+e^-0.3615 = 0.6966
+tổng      = 7.2536
+
+P(facility) = 4.660 / 7.2536 = 0.6425
+```
+
+Loss topic mới:
+
+```text
+L_t' = -ln(0.6425) = 0.442
+```
+
+Auxiliary loss cho keyword head:
+
+```text
+P_kw(facility) = 0.5313
+L_kw = -ln(0.5313) = 0.632
+```
+
+Tổng loss với `β = 0.5`:
+
+```text
+L = 0.817 + 0.442 + 0.5·0.632
+  = 0.817 + 0.442 + 0.316
+  = 1.575
+```
+
+So với loss multi-task không keyword `1.878`, ví dụ này giảm còn `1.575` vì keyword đẩy facility lên.
+
+### B.10.9. Nhánh PhoBERT: ví dụ head
+
+Không thể tính tay 12 layer × 768 chiều. Giả lập vector `[CLS]` sau encoder còn 4 chiều:
+
+```text
+h = [0.5, -0.2, 0.3, 0.1]
+```
+
+Giả sử linear 4→2:
+
+```text
+W = [[0.6, -0.4, 0.2, 0.1],
+     [0.1,  0.5, -0.3, 0.2]]
+b = [0.0, 0.1]
+```
+
+Tính:
+
+```text
+z1 = 0.5·0.6 + (-0.2)·(-0.4) + 0.3·0.2 + 0.1·0.1 + 0.0
+   = 0.30 + 0.08 + 0.06 + 0.01
+   = 0.45
+
+z2 = 0.5·0.1 + (-0.2)·0.5 + 0.3·(-0.3) + 0.1·0.2 + 0.1
+   = 0.05 - 0.10 - 0.09 + 0.02 + 0.10
+   = -0.02
+```
+
+ReLU:
+
+```text
+z = [0.45, 0]
+```
+
+Sentiment logits với cùng trọng số:
+
+```text
+negative = 1.0·0.45 + (-0.2)·0 + 0.1 = 0.550
+neutral  = -0.1·0.45 + 0.5·0 + 0.0 = -0.045
+positive = 0.2·0.45 + 0.1·0 - 0.1 = -0.010
+```
+
+Softmax:
+
+```text
+e^0.550  = 1.7333
+e^-0.045 = 0.9560
+e^-0.010 = 0.9900
+tổng      = 3.6793
+
+P(negative) = 0.4711
+```
+
+Kết quả vẫn là negative, nhưng đây chỉ là ví dụ đồ chơi cho phần head; 12 layer thật tạo ra `h` 768 chiều.
+
+### B.10.10. Bảng tóm tắt end-to-end
+
+| Bước | Shape thật | Giá trị ví dụ |
+|---|---|---|
+| Input ids | `1×48` | `[12, 7, 21, 15]` |
+| Embedding | `1×48×100` | `1×4×3` |
+| Conv + max-pool | `1×300` | `[0.31]` |
+| Shared | `1×256` | `[0.348, 0.045]` |
+| Sentiment logits | `1×3` | `[0.439, -0.0123, -0.0259]` |
+| Topic logits | `1×4` | `[0.0438, -0.0303, 0.439, -0.0865]` |
+| Sentiment softmax | `1×3` | `[0.4415, 0.2812, 0.2773]` |
+| Topic softmax | `1×4` | `[0.2331, 0.2164, 0.3460, 0.2046]` |
+| Keyword features | `1×12` | `[1.0, 0.25, 1.0]` |
+| Keyword logits | `1×4` | `[-0.175, 0.050, 1.100, -0.275]` |
+| Final topic softmax | `1×4` | facility `0.6425` |
+| Multi-task loss | scalar | `1.878` |
+| Loss có keyword | scalar | `1.575` |
+
+**Kết luận của ví dụ:** mô hình đi từ token → embedding → convolution → pooling → shared → hai head → softmax → loss. Keyword branch cộng thêm bằng chứng từ vựng vào topic head. Trong mô hình thật, các con số lớn hơn rất nhiều, nhưng luồng tính toán giữ nguyên.
+
 # PHẦN C — CÂU HỎI DỰ PHÒNG
 
 ## C.1. Vì sao không fine-tune PhoBERT?

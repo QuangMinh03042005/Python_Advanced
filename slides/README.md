@@ -44,4 +44,4 @@ Chạy hai lần để cập nhật tổng số slide và tham chiếu.
 
 - `presentation_script.md`: bản Markdown đầy đủ.
 - `presentation_script.docx`: bản Word để đọc/in.
-- `presentation_script.pdf`: bản PDF 13 trang.
+- `presentation_script.pdf`: bản PDF 18 trang.
