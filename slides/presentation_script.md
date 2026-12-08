@@ -80,7 +80,7 @@ Khi tập, không cần đọc thuộc từng chữ. Nên nhớ:
 >
 > Vì mỗi câu có đồng thời hai nhãn, nhóm chọn multi-task: một encoder, hai head, chia sẻ biểu diễn.
 >
-> Trên slide có ba mẫu để dễ hình dung. Mẫu một: “nhiệt tình giảng dạy, gần gũi với sinh viên” là positive + lecturer. Mẫu hai: “cần nâng cấp wifi; vào phòng thực hành không truy cập được internet” là negative + facility. Mẫu ba: “ôn tập đúng theo thầy nhưng không biết cuối kỳ được mấy điểm” là neutral + training_program.
+> Trên slide có ba mẫu để dễ hình dung. Mẫu một: “nhiệt tình giảng dạy, gần gũi với sinh viên” là positive + lecturer. Mẫu hai: “cần nâng cấp hệ thống wifi, vì khi vào phòng thực hành, sinh viên không thể truy cập internet…” là negative + facility. Mẫu ba: “ôn tập đúng theo thầy nhưng không biết cuối kỳ được mấy điểm” là neutral + training_program.
 >
 > Các mẫu này cho thấy cùng một câu có thể mang hai tín hiệu, và topic là single-label nên câu nhiều chủ đề vẫn chỉ có một nhãn.
 
