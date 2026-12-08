@@ -160,7 +160,7 @@ Khi tập, không cần đọc thuộc từng chữ. Nên nhớ:
 
 > Demo cho phép chọn teacher hoặc student. Kết quả trả về gồm cảm xúc, chủ đề, confidence đã calibration, top-2 chủ đề, keyword phát hiện được, latency và cảnh báo nếu câu có nhiều chủ đề.
 >
-> Bảng bên phải là phần có giá trị thực tế nhất: negative đi với lecturer thì xem lại giảng dạy; negative đi với facility thì kiểm tra phòng học, thiết bị; negative đi với training program thì xem lại chương trình.
+> Bảng bên phải là phần có giá trị thực tế nhất: negative đi với lecturer thì xem lại giảng dạy; negative đi với facility thì kiểm tra phòng học, thiết bị; negative đi với training_program thì xem lại chương trình.
 >
 > Thông điệp của nhóm là: đây là công cụ hỗ trợ đọc và ưu tiên phản hồi, không thay thế đánh giá của con người.
 
