@@ -440,14 +440,14 @@ Mô hình trong đề tài là một kiến trúc multi-task tự xây, dùng m�
 \node[trainbox] (tok) at (2.2,0) {Tokenizer};
 \node[trainbox] (cnn) at (4.6,1.45) {TextCNN\\$B\times300$};
 \node[frozenbox] (pho) at (4.6,-1.45) {PhoBERT\\frozen $B\times768$};
-\node[trainbox] (scnn) at (7.1,1.45) {Linear\\$300\to256$};
-\node[trainbox] (spho) at (7.1,-1.45) {LayerNorm\\Linear $768\to256$};
-\node[trainbox] (shared) at (9.0,0) {Shared\\$B\times256$};
-\node[trainbox] (sent) at (11.2,1.05) {Sentiment head\\$256\to3$};
-\node[trainbox] (topic) at (11.2,-1.05) {Topic head\\$256\to4$};
-\node[trainbox] (outs) at (13.4,1.05) {Cảm xúc\\$B\times3$};
-\node[trainbox] (outt) at (13.4,-1.05) {Chủ đề\\$B\times4$};
-\node[kwbox] (kw) at (9.1,-3.05) {Keyword features\\$B\times12$};
+\node[trainbox] (scnn) at (7.4,1.45) {Linear\\$300\to256$};
+\node[trainbox] (spho) at (7.4,-1.45) {LayerNorm\\Linear $768\to256$};
+\node[trainbox] (shared) at (9.6,0) {Shared\\$B\times256$};
+\node[trainbox] (sent) at (11.8,1.05) {Sentiment head\\$256\to3$};
+\node[trainbox] (topic) at (11.8,-1.05) {Topic head\\$256/268\to4$};
+\node[trainbox] (outs) at (14.0,1.05) {Cảm xúc\\$B\times3$};
+\node[trainbox] (outt) at (14.0,-1.05) {Chủ đề\\$B\times4$};
+\node[kwbox] (kw) at (9.6,-3.05) {Keyword features\\$B\times12$};
 
 \draw[arr] (input) -- (tok);
 \draw[arr] (tok) -- (cnn);
@@ -606,7 +606,7 @@ Head có LayerNorm trước phép chiếu, một lớp ẩn 256, ReLU và dropou
 \node[trainbox, text width=4.8cm] (text) {Câu đã tách từ};
 \node[trainbox, below=of text, text width=4.8cm] (tok) {PhoBERT BPE tokenizer\\\texttt{input\_ids}, \texttt{attention\_mask}\\$B\times128$};
 \node[frozenbox, below=of tok, text width=4.8cm] (enc) {12 $\times$ Transformer encoder (frozen)\\$B\times128\times768$};
-\node[trainbox, below=of enc, text width=4.8cm] (cls) {\texttt{[CLS]} pooling\\$B\times768$};
+\node[trainbox, below=of enc, text width=4.8cm] (cls) {\texttt{[CLS]} vector\\$B\times768$};
 \node[trainbox, below=of cls, text width=4.8cm] (head) {LayerNorm + Linear\\$768\to256$ + ReLU + Dropout};
 \node[trainbox, below left=0.5cm and 0.2cm of head] (sent) {Sentiment head\\$B\times3$};
 \node[trainbox, below right=0.5cm and 0.2cm of head] (topic) {Topic head\\$B\times4$};
