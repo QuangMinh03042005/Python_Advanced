@@ -266,7 +266,7 @@ Khi tập, không cần đọc thuộc từng chữ. Nên nhớ:
 
 ---
 
-## Slide 14 — Thực nghiệm và kết quả chính (1:00)
+## Slide 14 — Kết quả test (seed 42) (1:00)
 
 **Cue:** Setup → đọc 3 dòng → keyword-aware.
 
@@ -274,7 +274,7 @@ Khi tập, không cần đọc thuộc từng chữ. Nên nhớ:
 
 > Nhóm chạy trên CPU, 3 seed, chọn model bằng dev và chỉ đánh giá test một lần cho cấu hình cuối.
 >
-> Bảng này là kết quả seed 42. Dòng đáng chú ý nhất là PhoBERT keyword-aware: sentiment 0.7788, topic 0.7633, joint 0.8054.
+> Bảng này là kết quả test ở seed 42, gồm 5 mô hình. Cột Sentiment F1 và Topic F1 là macro-F1; cột Joint là tỷ lệ câu mà cả sentiment và topic đều dự đoán đúng. Dòng đáng chú ý nhất là PhoBERT keyword-aware: sentiment 0.7788, topic 0.7633, joint 0.8054.
 >
 > So với PhoBERT frozen, sentiment gần như giữ nguyên, nhưng topic tăng từ 0.7428 lên 0.7633, joint tăng từ 0.7855 lên 0.8054. Đây là lý do nhóm tập trung vào keyword-aware thay vì chỉ dùng frozen.
 >

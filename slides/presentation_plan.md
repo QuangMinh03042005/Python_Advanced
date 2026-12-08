@@ -103,7 +103,7 @@ Chuyển: “Kết quả thực nghiệm.”
 **Slide 13 — Phân đoạn Phần 3**
 - Nói: “Phần 3 trả lời kết quả có tốt và bền vững không.”
 
-**Slide 14 — Thực nghiệm và kết quả chính**
+**Slide 14 — Kết quả test (seed 42)**
 - Setup: CPU, 3 seed, chọn model bằng dev, test một lần.
 - Đọc 3 dòng quan trọng: TF-IDF, PhoBERT frozen, keyword-aware.
 - Keyword-aware: 0.7788 / 0.7633 / 0.8054 ở seed 42.
