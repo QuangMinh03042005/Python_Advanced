@@ -7,10 +7,10 @@ Người trình bày: **Đinh Quang Minh** (nhóm trưởng).
 | Phần | Slide | Nội dung | Thời lượng |
 |---|---|---|---:|
 | Mở đầu | 1 | Bìa, giới thiệu | 0:30 |
-| Phần 1 | 2–6 | Bối cảnh, dữ liệu, bài toán, mục tiêu, kiến trúc, demo | 3:30 |
-| Phần 2 | 7–11 | EDA, TextCNN, PhoBERT, keyword | 3:30 |
-| Phần 3 | 12–18 | Kết quả, 3 seed, kiểm định, distillation, calibration, robustness, kết luận | 6:30 |
-| Q&A | 19 | Cảm ơn và trả lời câu hỏi | 1:00 |
+| Phần 1 | 2–7 | Bối cảnh, dữ liệu, bài toán, kiến trúc, kỹ thuật, demo | 3:45 |
+| Phần 2 | 8–12 | EDA, TextCNN, PhoBERT, keyword | 3:15 |
+| Phần 3 | 13–19 | Kết quả, 3 seed, kiểm định, distillation, calibration, robustness, kết luận | 6:30 |
+| Q&A | 20 | Cảm ơn và trả lời câu hỏi | 1:00 |
 
 Tổng: khoảng **15 phút**.
 
@@ -22,7 +22,7 @@ Tổng: khoảng **15 phút**.
 - Giới thiệu tên đề tài, nhóm, GVHD.
 - Câu dẫn: “Phản hồi sinh viên rất nhiều, nhưng làm sao biến nó thành tín hiệu có thể hành động?”
 
-### 0:30–4:00 — Phần 1: Bối cảnh, bài toán & giải pháp
+### 0:30–4:15 — Phần 1: Bối cảnh, bài toán & giải pháp
 
 **Slide 2 — Phân đoạn Phần 1**
 - Nói: “Phần 1 trả lời hệ thống làm gì và vì sao cần.”
@@ -31,8 +31,11 @@ Tổng: khoảng **15 phút**.
 - Sinh viên gửi phản hồi về giảng viên, chương trình, cơ sở vật chất.
 - UIT-VSFC: 16.175 câu; 11.426 train / 1.583 dev / 3.166 test.
 - 3 nhãn cảm xúc; 4 nhãn chủ đề.
-- Ví dụ: “Thầy dạy nhiệt tình nhưng phòng học thiếu máy chiếu.”
-- Vì sao multi-task: mỗi câu có hai nhãn, chia sẻ một encoder.
+- 3 mẫu thật:
+  - positive + lecturer.
+  - negative + facility.
+  - neutral + training_program.
+- Vì sao multi-task: mỗi câu có hai nhãn.
 
 **Slide 4 — Bài toán và mục tiêu**
 - Đầu vào: một câu phản hồi.
@@ -48,7 +51,14 @@ Tổng: khoảng **15 phút**.
 - Keyword `B×12` → concat 268 → topic head; auxiliary loss.
 - Nói rõ: phần tự xây là shared projection, hai head, keyword branch, auxiliary loss.
 
-**Slide 6 — Demo và ý nghĩa**
+**Slide 6 — Các kỹ thuật cốt lõi**
+- Multi-task hard sharing: một encoder, shared 256, hai head.
+- Keyword-aware + auxiliary loss: 12 features, concat 268, keyword head, β=0.5.
+- Frozen PhoBERT + CLS cache: 12 layer frozen, head 0.20M.
+- Distillation + calibration + stats: teacher → student, temperature scaling, McNemar/bootstrap.
+- Nói: mỗi kỹ thuật giải quyết một vấn đề khác nhau.
+
+**Slide 7 — Demo và ý nghĩa**
 - Model selector teacher/student; confidence đã calibration.
 - Top-2, keyword, latency, cảnh báo multi-topic.
 - Bảng triage: negative + lecturer/facility/training.
@@ -56,31 +66,31 @@ Tổng: khoảng **15 phút**.
 
 Chuyển: “Sang phần dữ liệu và mô hình.”
 
-### 4:00–7:30 — Phần 2: Dữ liệu & mô hình
+### 4:15–7:30 — Phần 2: Dữ liệu & mô hình
 
-**Slide 7 — Phân đoạn Phần 2**
+**Slide 8 — Phân đoạn Phần 2**
 - Nói: “Phần 2 đi vào dữ liệu và hai nhánh mô hình.”
 
-**Slide 8 — EDA**
+**Slide 9 — EDA**
 - neutral 4%, lecturer 71.5%, facility 474/497 negative.
 - p95 = 33 token: TextCNN 48, PhoBERT 128.
 - Không trùng lặp giữa train/dev/test; 1 câu trùng nội bộ.
 - Vì sao dùng macro-F1.
 
-**Slide 9 — TextCNN**
+**Slide 10 — TextCNN**
 - Token `B×48` → embedding `B×48×100`.
 - Conv 3/4/5 + max-pool → concat `B×300`.
 - Linear 300→256 → hai head.
 - 0.41M tham số; huấn luyện từ đầu; nhẹ nhưng ngữ cảnh cục bộ.
 
-**Slide 10 — PhoBERT**
+**Slide 11 — PhoBERT**
 - PhoBERT base: RoBERTa, MLM tiếng Việt, 12 layer, 768 hidden, 12 head, khoảng 135M tham số.
 - Tokenizer BPE; max_len 128; `[CLS]` 768.
 - Encoder đóng băng: không cập nhật trọng số, cache `[CLS]`.
 - Head tự xây khoảng 0.20M tham số trainable.
 - Vì sao frozen: CPU-only, 11.426 câu train, tránh fine-tune 135M và overfit.
 
-**Slide 11 — Keyword-aware head**
+**Slide 12 — Keyword-aware head**
 - 12 đặc trưng: presence, density, last-3 cho 4 topic.
 - Concat `z` 256 + `k` 12 = 268 → topic head.
 - Keyword head `12→4` tạo residual.
@@ -90,38 +100,38 @@ Chuyển: “Kết quả thực nghiệm.”
 
 ### 7:30–14:00 — Phần 3: Kết quả & kết luận
 
-**Slide 12 — Phân đoạn Phần 3**
+**Slide 13 — Phân đoạn Phần 3**
 - Nói: “Phần 3 trả lời kết quả có tốt và bền vững không.”
 
-**Slide 13 — Thực nghiệm và kết quả chính**
+**Slide 14 — Thực nghiệm và kết quả chính**
 - Setup: CPU, 3 seed, chọn model bằng dev, test một lần.
 - Đọc 3 dòng quan trọng: TF-IDF, PhoBERT frozen, keyword-aware.
 - Keyword-aware: 0.7788 / 0.7633 / 0.8054 ở seed 42.
 
-**Slide 14 — Kết quả 3 seed**
+**Slide 15 — Kết quả 3 seed**
 - Mean ± std.
 - Keyword-aware tốt nhất cả 3 metric; phương sai joint thấp hơn frozen.
 
-**Slide 15 — Kiểm định thống kê**
+**Slide 16 — Kiểm định thống kê**
 - McNemar + bootstrap.
 - Topic/joint so với frozen nhất quán; joint so với TextCNN nhất quán; sentiment chưa đủ bằng chứng.
 
-**Slide 16 — Distillation**
+**Slide 17 — Distillation**
 - Teacher vs hard-label vs distilled.
 - 407K tham số, 1.55MB, 2.30ms/câu, nhanh hơn 27.6×.
 - Student gần ngang teacher ở topic.
 
-**Slide 17 — Calibration và robustness**
+**Slide 18 — Calibration và robustness**
 - Student overconfident trước calibration; temperature scaling giảm ECE mạnh.
 - Mất dấu là điểm yếu lớn nhất.
 - Teacher nhạy với emoji/shuffle; student bền vững hơn.
 
-**Slide 18 — Hạn chế và kết luận**
+**Slide 19 — Hạn chế và kết luận**
 - Hạn chế: chưa fine-tune, dataset nhỏ, single-label, teencode, chưa có CI/Docker.
 - Kết quả chính: keyword-aware 0.7760 / 0.7597 / 0.7989.
 - Hướng phát triển: fine-tune/LoRA, multi-label, cross-domain, augmentation, API.
 
-**Slide 19 — Q&A**
+**Slide 20 — Q&A**
 - Cảm ơn.
 - Mời câu hỏi.
 
@@ -147,8 +157,8 @@ Chuyển: “Kết quả thực nghiệm.”
 
 ## 4. Mẹo giữ 15 phút
 
-- Slide 5, 10, 11 là các slide mô hình mới; nói theo sơ đồ, không đọc từng chữ.
-- Slide 8 và 17 là hai slide dày; nói ý chính, không đọc bảng.
-- Slide 13–16 mỗi slide khoảng 1 phút.
-- Nếu chậm tiến độ, bỏ bớt 1–2 bullet ở slide 4 và 18.
+- Slide 5, 11, 12 là các slide mô hình mới; nói theo sơ đồ, không đọc từng chữ.
+- Slide 9 và 18 là hai slide dày; nói ý chính, không đọc bảng.
+- Slide 14–17 mỗi slide khoảng 1 phút.
+- Nếu chậm tiến độ, bỏ bớt 1–2 bullet ở slide 4 và 19.
 - Để dành ít nhất 1 phút cho Q&A.
